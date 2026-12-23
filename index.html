@@ -20,14 +20,11 @@
   }
   canvas {
     display: block;
-    border-radius: 12px;
-    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    /* full-bleed: the world widens/narrows with the window */
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
     cursor: pointer;
-    /* fill the viewport, keeping the 2:3 game aspect ratio */
-    width: min(100vw, calc(100vh * 2 / 3));
-    width: min(100vw, calc(100dvh * 2 / 3));
-    aspect-ratio: 2 / 3;
-    height: auto;
     touch-action: manipulation;
   }
   #muteBtn {
@@ -54,12 +51,10 @@
   <button id="muteBtn" title="Toggle sound (M)">🔊</button>
 </div>
 <script>
-const GW = 400, GH = 600; // fixed logical game size; canvas scales to fit the screen
+const BASE_W = 400, BASE_H = 600; // reference logical size
+let W = BASE_W, H = BASE_H;       // logical size adapts to the screen aspect
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
-
-const W = GW;
-const H = GH;
 const GROUND_H = 80;
 
 // All values are per physics step; the loop below runs exactly 60 steps/sec
@@ -449,18 +444,29 @@ window.addEventListener("keydown", (e) => {
 });
 
 // --- responsive canvas ---
-// Keep the backing store at the display's native pixel density so the
-// enlarged game stays sharp; drawing code keeps using 400x600 logical units.
+// The logical world adapts to the screen: wider than 2:3 shows MORE of the
+// world left/right (height stays 600); narrower keeps width 400 and grows
+// taller. The backing store matches the display's pixel density for crispness.
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
+  const aspect = rect.width / Math.max(1, rect.height);
+  if (aspect >= BASE_W / BASE_H) {
+    H = BASE_H;
+    W = BASE_H * aspect;
+  } else {
+    W = BASE_W;
+    H = BASE_W / aspect;
+  }
   const bw = Math.max(1, Math.round(rect.width * dpr));
   const bh = Math.max(1, Math.round(rect.height * dpr));
   if (canvas.width !== bw || canvas.height !== bh) {
     canvas.width = bw;
     canvas.height = bh;
   }
-  ctx.setTransform(bw / GW, 0, 0, bh / GH, 0, 0);
+  ctx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
+  // keep the bird inside the (possibly new) world bounds
+  bird.y = Math.min(bird.y, H - GROUND_H - bird.r);
 }
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
